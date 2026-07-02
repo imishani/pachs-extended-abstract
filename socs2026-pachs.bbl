@@ -1,0 +1,24 @@
+\begin{thebibliography}{4}
+\providecommand{\natexlab}[1]{#1}
+
+\bibitem[{Agostinelli et~al.(2019)Agostinelli, McAleer, Shmakov, and Baldi}]{agostinelli2019solving}
+Agostinelli, F.; McAleer, S.; Shmakov, A.; and Baldi, P. 2019.
+\newblock Solving the {Rubik's} Cube with Deep Reinforcement Learning and Search.
+\newblock \emph{Nature Machine Intelligence}, 1(8): 356--363.
+
+\bibitem[{Mu et~al.(2021)Mu, Ling, Xiang, Yang, Li, Tao, Huang, Jia, and Su}]{mu2021maniskill}
+Mu, T.; Ling, Z.; Xiang, F.; Yang, D.; Li, X.; Tao, S.; Huang, Z.; Jia, Z.; and Su, H. 2021.
+\newblock {ManiSkill}: Generalizable Manipulation Skill Benchmark with Large-Scale Demonstrations.
+\newblock \emph{arXiv preprint arXiv:2107.14483}.
+
+\bibitem[{Mukherjee, Aine, and Likhachev(2022)}]{mukherjee2022epa}
+Mukherjee, S.; Aine, S.; and Likhachev, M. 2022.
+\newblock {ePA*SE}: Edge-Based Parallel {A*} for Slow Evaluations.
+\newblock In \emph{Proceedings of the International Symposium on Combinatorial Search}, volume~15, 136--144.
+
+\bibitem[{Silver et~al.(2016)Silver, Huang, Maddison, Guez, Sifre, Van Den~Driessche, Schrittwieser, Antonoglou, Panneershelvam, Lanctot et~al.}]{silver2016mastering}
+Silver, D.; Huang, A.; Maddison, C.~J.; Guez, A.; Sifre, L.; Van Den~Driessche, G.; Schrittwieser, J.; Antonoglou, I.; Panneershelvam, V.; Lanctot, M.; et~al. 2016.
+\newblock Mastering the Game of {Go} with Deep Neural Networks and Tree Search.
+\newblock \emph{Nature}, 529(7587): 484--489.
+
+\end{thebibliography}

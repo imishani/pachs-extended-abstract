@@ -1,0 +1,130 @@
+%File: socs2026-pachs.tex
+% SoCS 2026 Extended Abstract - PACHS
+\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
+\usepackage{aaai2026}  % DO NOT CHANGE THIS
+\usepackage{times}  % DO NOT CHANGE THIS
+\usepackage{helvet}  % DO NOT CHANGE THIS
+\usepackage{courier}  % DO NOT CHANGE THIS
+\usepackage[hyphens]{url}  % DO NOT CHANGE THIS
+\usepackage{graphicx} % DO NOT CHANGE THIS
+\urlstyle{rm} % DO NOT CHANGE THIS
+\def\UrlFont{\rm}  % DO NOT CHANGE THIS
+\usepackage{natbib}  % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\frenchspacing  % DO NOT CHANGE THIS
+\setlength{\pdfpagewidth}{8.5in}  % DO NOT CHANGE THIS
+\setlength{\pdfpageheight}{11in}  % DO NOT CHANGE THIS
+
+\usepackage{amsmath}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\pdfinfo{
+/TemplateVersion (2026.1)
+}
+
+\setcounter{secnumdepth}{0}
+
+\newcommand{\pachs}{\textsc{Pachs}}
+
+\title{Parallel Heuristic Search as Inference for Actor-Critic Reinforcement Learning Models}
+\author{
+    Itamar Mishani\textsuperscript{\rm 1,*},
+    Hanlan Yang\textsuperscript{\rm 1,\rm 2,*},
+    Luca Pivetti\textsuperscript{\rm 1,\rm 3},
+    Zachary Kingston\textsuperscript{\rm 2},
+    Maxim Likhachev\textsuperscript{\rm 1}
+}
+\affiliations{
+    \textsuperscript{\rm 1}Carnegie Mellon University,
+    \textsuperscript{\rm 2}Purdue University,
+    \textsuperscript{\rm 3}University of Milano-Bicocca\\
+    \{imishani, lpivetti, maxim\}@cmu.edu, \{yang3034, zkingston\}@purdue.edu\\
+    \textsuperscript{*}Equal contribution
+}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+Reinforcement learning (RL) has become a central paradigm for robot control, enabling behaviors that are difficult to manually specify. However, actor-critic RL models are typically deployed as one-step predictors during execution, discarding the critic network after training and lacking multi-step forward reasoning or backtracking capabilities. While much research has focused on improving training, comparatively little attention has been given to inference strategies.
+
+The integration of learning and search has been demonstrated in game-playing domains such as AlphaGo \cite{silver2016mastering}, which combines policy and value networks with Monte Carlo Tree Search, and DeepCubeA \cite{agostinelli2019solving}, which uses learned heuristics for combinatorial puzzles. However, these approaches operate in discrete state and action spaces with fast state transitions, and do not address the computational challenges of robotic planning where edge evaluations (physics simulation, collision checking) dominate planning time.
+
+We present \pachs{} (Parallel Actor-Critic Heuristic Search), an efficient parallel best-first search algorithm that leverages both components during inference: the actor generates candidate actions while the critic provides learned cost-to-go estimates to guide the search. The key observation is that the critic's Q-function, when trained with negated costs as rewards, directly provides an action-conditioned heuristic: $h(s,a) = -Q_\phi(s,a)$. For clarity, we henceforth treat $Q_\phi(s,a)$ as approximating expected cumulative cost. This equivalence enables multi-level parallelization---batching neural network calls on GPU and parallelizing edge expansions across CPU threads---making search-based inference tractable for real-time robotics. Experiments on collision-free motion planning and contact-rich pushing tasks demonstrate that \pachs{} achieves higher success rates and better generalization to out-of-distribution scenarios.
+
+\section{Approach}
+
+\begin{figure}[t]
+    \centering
+    \raisebox{-0.5\height}{\includegraphics[width=0.56\columnwidth]{pachs_parallel_v1}}
+    \hfill
+    \raisebox{-0.5\height}{\includegraphics[width=0.4\columnwidth]{panda-tasks}}
+    \caption{Left: \pachs{} performs best-first search using actor-critic networks, with multi-level parallelization. Yellow elements indicate completed expansions. The OPEN list stores edge candidates ordered by priority. Red edges ($e_5$, $e_6$) are expanded and evaluated in parallel across threads, while blue states ($s_5$, $s_6$) generate actions and heuristics in batches. Right: Experimental environments---collision-free motion planning in a shelf and contact-rich PushT manipulation.}
+    \label{fig:parallel}
+\end{figure}
+
+\pachs{} integrates Soft Actor-Critic (SAC) models within a best-first search framework inspired by ePA*SE \cite{mukherjee2022epa}. Given a trained actor $\pi_\theta$ and critic $Q_\phi$, we formulate planning as graph search where vertices represent states and edges represent state-action pairs.
+
+\textbf{Edge Prioritization with Learned Heuristics.} In robotic planning, edge evaluation (physics simulation, collision checking) dominates computation time. \pachs{} maintains a priority queue of edges rather than states, enabling multiple edges to be evaluated in parallel before their successor states are known. Each edge $e = (s, a)$ is prioritized by:
+\begin{equation}
+f(e) = g(s) + w \cdot Q_\phi(s, a) \nonumber
+\end{equation}
+where $g(s)$ is the cost-to-come and $w$ is a weight parameter, and the critic provides action-specific cost-to-go estimates, allowing the search to distinguish between actions from the same state.
+
+\textbf{Actor-Guided Action Generation.} When expanding a state, we sample a batch of actions from the actor's distribution $\pi_\theta(a|s)$ rather than enumerating a discrete action space, replacing hand-crafted motion primitives with learned actions.
+
+\textbf{Multi-Level Parallelization.} \pachs{} achieves efficiency through two parallelization strategies (Figure~\ref{fig:parallel}): (1) GPU batch-level parallelism for actor action generation and critic Q-value computation, and (2) CPU thread-level parallelism for edge expansion and evaluation (physics simulation, collision checking). Worker threads process edges asynchronously, with locks only for data structure updates while expensive operations run lock-free.
+
+\textbf{Algorithmic Structure.} The algorithm maintains two edge types in its priority queue: (1) \emph{expansion edges} $(s, a^d)$ using a dummy action $a^d$ as a marker for states ready for action generation, and (2) \emph{evaluation edges} $(s, a)$ representing state-action pairs awaiting evaluation (Algorithm~\ref{alg:pachs}). When an evaluation edge yields successor state $s'$ with cost $c$, the stored Q-value is adjusted by $c$ to estimate $s'$'s priority. States are marked CLOSED after expansion to prevent redundant work.
+
+\begin{algorithm}[t]
+\small
+\caption{\pachs{} Worker Thread (runs in parallel)}\label{alg:pachs}
+\begin{algorithmic}[1]
+\WHILE{goal not reached and budget remaining}
+    \STATE \textbf{lock}: pop $(s, a)$ from OPEN; \textbf{if} $a = a^d$ (dummy) it's expansion
+    \IF{expansion edge $(s, a^d)$}
+        \STATE $\{a_i\} \leftarrow \pi_\theta(\cdot|s)$; $\{Q_i\} \leftarrow Q_\phi(s, a_i)$ \hfill \textit{// GPU batch}
+        \STATE \textbf{lock}: insert $(s, a_i)$ with $f = g(s) + w \cdot Q_i$; mark $s$ closed
+    \ELSE[evaluation edge $(s, a)$ with stored $Q$]
+        \STATE $s', c \leftarrow$ \textsc{Evaluate}$(s, a)$ \hfill \textit{// lock-free, parallel}
+        \STATE \textbf{lock}: \textbf{if} $s' \notin$ CLOSED $\land$ $g(s') > g(s) + c$:
+        \STATE \quad $g(s') \leftarrow g(s) + c$; insert $(s', a^d)$ with $f = g(s') + w(Q - c)$
+    \ENDIF
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experiments}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.53\columnwidth]{Path_Found}
+    \hfill
+    \includegraphics[width=0.45\columnwidth]{max_open}
+    \caption{Left: Success rates on PushT tasks (100k budget). Right: Success rate vs.\ evaluation budget---\pachs{} continues improving while parallel rollout plateaus.}
+    \label{fig:tasks}
+\end{figure}
+
+We evaluated \pachs{} on a 7-DoF Franka Panda arm across two domains (Figure~\ref{fig:tasks}): collision-free motion planning in a shelf environment and contact-rich PushT manipulation tasks. SAC models were trained using ManiSkill \cite{mu2021maniskill}. Experiments were conducted on an Intel i7-11800H CPU with NVIDIA RTX 3070 GPU.
+
+\textbf{Baselines.} We compare against: (1) \textit{Single rollout}---sequential policy execution; (2) \textit{Parallel rollout}---batch rollouts with restarts on failure; (3) \textit{Beam search}---parallel beam search using Q-values for selection; and (4) \textit{ePA*SE} with hand-crafted heuristics (for motion planning only).
+
+\textbf{Collision-Free Motion Planning.} In the Panda-Shelf task, the robot must move its end-effector to target poses within a shelf. Both \pachs{} and ePA*SE achieve 100\% success rates across 100 test instances, while parallel rollout (54\%) and beam search (39\%) show significantly lower performance. Despite neural network overhead, \pachs{} matches ePA*SE's planning time and solution quality. Importantly, for identical numbers of expanded nodes, \pachs{} evaluates ${\sim}10\times$ fewer edges, demonstrating that critic-guided prioritization reduces computational waste.
+
+\textbf{PushT Manipulation.} The robot must push a T-shaped object to a target pose (90\% overlap required). We tested three variants with a 100k edge-evaluation budget: In fixed goal, single rollout achieves 93\% while \pachs{} achieves 100\%. In random goal, single rollout drops to 20\% while \pachs{} maintains 100\%. In the obstacle scenario, where we added obstacles to the environment and tested the model trained without them, single rollout achieves only 7\%, parallel rollout 37\%, and \pachs{} 57\%. 
+
+\textbf{Closed-Loop Execution.} In replanning experiments (3-second budgets, 10-action horizons), \pachs{} achieves 100\%, 98\%, and 37\% success rates on fixed goal, random goal, and obstacle tasks respectively, compared to parallel rollout's 87\%, 80\%, 21\% and single rollout's 90\%, 22\%, 10\%. While parallel rollout's performance drops from open-loop to closed-loop in sim-to-sim settings, \pachs{} maintains similar performance---suggesting it may also improve the sim-to-real transfer.
+
+\section{Conclusion}
+
+\pachs{} demonstrates that leveraging both actor and critic networks during inference, combined with parallel best-first search, enables zero-shot generalization without model retraining. Our results show substantial improvements in success rates and robustness, particularly in environments with obstacles not encountered during training. The multi-level parallelization strategy makes search-based inference practical for real-time robotic applications.
+
+Key advantages include: (1) utilizing the full actor-critic model rather than discarding the critic, (2) enabling backtracking unavailable in standard rollouts, and (3) zero-shot adaptation to novel constraints without retraining. Future work includes physical robot deployment and integration with world models.
+
+\bibliography{socs2026-pachs}
+
+\end{document}

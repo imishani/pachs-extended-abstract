@@ -1,0 +1,48 @@
+This is BibTeX, Version 0.99d (TeX Live 2023)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: socs2026-pachs.aux
+The style file: aaai2026.bst
+Database file #1: socs2026-pachs.bib
+Warning--can't use both volume and number fields in mukherjee2022epa
+You've used 4 entries,
+            2840 wiz_defined-function locations,
+            610 strings with 5566 characters,
+and the built_in function-call counts, 3537 in all, are:
+= -- 254
+> -- 256
+< -- 1
++ -- 94
+- -- 91
+* -- 289
+:= -- 585
+add.period$ -- 16
+call.type$ -- 4
+change.case$ -- 45
+chr.to.int$ -- 5
+cite$ -- 5
+duplicate$ -- 214
+empty$ -- 196
+format.name$ -- 102
+if$ -- 661
+int.to.chr$ -- 1
+int.to.str$ -- 1
+missing$ -- 55
+newline$ -- 24
+num.names$ -- 16
+pop$ -- 110
+preamble$ -- 1
+purify$ -- 43
+quote$ -- 0
+skip$ -- 96
+stack$ -- 0
+substring$ -- 126
+swap$ -- 130
+text.length$ -- 1
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 36
+warning$ -- 1
+while$ -- 23
+width$ -- 0
+write$ -- 55
+(There was 1 warning)
